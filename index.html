@@ -418,8 +418,8 @@
           </div>
 
           <div class="relative glass-panel rounded-2xl overflow-hidden border border-slate-200">
-            <div id="campusMap" class="w-full h-[64vh] min-h-[440px]"></div>
-            <div class="absolute bottom-3 right-3 z-[400] bg-white/90 backdrop-blur-md border border-slate-200 rounded-xl px-3 py-1.5 shadow-sm flex items-center gap-3 text-[11px] font-mono text-slate-600">
+            <div id="campusMap" class="w-full h-[52vh] sm:h-[58vh] lg:h-[64vh] min-h-[340px] lg:min-h-[440px]"></div>
+            <div class="absolute bottom-3 right-3 z-[400] bg-white/90 backdrop-blur-md border border-slate-200 rounded-xl px-2.5 sm:px-3 py-1.5 shadow-sm flex items-center gap-2 sm:gap-3 text-[10px] sm:text-[11px] font-mono text-slate-600">
               <span id="telemetryEngine" class="flex items-center gap-1.5 font-semibold text-emerald-600">
                 <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> พร้อมใช้งาน
               </span>
@@ -520,39 +520,66 @@
   </main>
 
   <!-- Footer -->
-  <footer class="border-t border-slate-200 bg-white/80 mt-6">
+  <footer class="border-t border-slate-200 bg-white/80 mt-6 pb-20 md:pb-0">
     <div class="max-w-[1600px] mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-slate-500">
       <div><strong class="text-slate-800">NU Campus Hub & Map Platform</strong> · อัตลักษณ์สีเทา-แสด-ขาว (#A7A9AC · #F58220 · #FFFFFF)</div>
       <div>Routing Engine: OSRM Public API + LocalStorage Cache · Fallback Ready</div>
     </div>
   </footer>
 
-  <!-- Slide-over Detail Inspector Drawer -->
-  <div id="detailOverlay" onclick="closeDetailDrawer()" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-50 transition-opacity"></div>
-  <aside id="detailDrawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-white border-l border-slate-200 shadow-2xl z-50 translate-x-full transition-transform duration-300 ease-out flex flex-col">
-    <div class="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+  <!-- Mobile & Tablet Bottom Navigation Bar -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1 py-1.5 flex items-center justify-around shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+    <button data-tab="home" onclick="switchTab('home')" class="nav-btn flex flex-col items-center justify-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[10px] font-semibold transition">
+      <i data-lucide="home" class="w-4 h-4"></i>
+      <span>หน้าแรก</span>
+    </button>
+    <button data-tab="map" onclick="switchTab('map')" class="nav-btn flex flex-col items-center justify-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[10px] font-semibold transition">
+      <i data-lucide="map" class="w-4 h-4"></i>
+      <span>แผนที่</span>
+    </button>
+    <button data-tab="faculties" onclick="switchTab('faculties')" class="nav-btn flex flex-col items-center justify-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[10px] font-semibold transition">
+      <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+      <span>คณะ</span>
+    </button>
+    <button data-tab="services" onclick="switchTab('services')" class="nav-btn flex flex-col items-center justify-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[10px] font-semibold transition">
+      <i data-lucide="store" class="w-4 h-4"></i>
+      <span>รอบมอ</span>
+    </button>
+    <button data-tab="transport" onclick="switchTab('transport')" class="nav-btn flex flex-col items-center justify-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[10px] font-semibold transition">
+      <i data-lucide="bus" class="w-4 h-4"></i>
+      <span>รถป๊อป</span>
+    </button>
+    <button data-tab="checklist" onclick="switchTab('checklist')" class="nav-btn flex flex-col items-center justify-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[10px] font-semibold transition">
+      <i data-lucide="check-square" class="w-4 h-4"></i>
+      <span>เช็ก</span>
+    </button>
+  </nav>
+
+  <!-- Slide-over Detail Drawer -->
+  <div id="detailOverlay" onclick="closeDetailDrawer()" class="hidden fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-xs"></div>
+  <aside id="detailDrawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-md bg-white shadow-2xl border-l border-slate-200 translate-x-full flex flex-col">
+    <div class="p-4 border-b border-slate-200 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2">
-        <span id="drawerBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-50 text-nu-orangeDark border border-nu-orange/30"></span>
-        <span id="drawerCode" class="font-mono text-xs text-slate-500"></span>
+        <span id="drawerBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-orange-50 text-nu-orangeDark border border-nu-orange/30">-</span>
+        <span id="drawerCode" class="font-mono text-xs font-semibold text-slate-500"></span>
       </div>
-      <button onclick="closeDetailDrawer()" class="w-8 h-8 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-600 transition">
+      <button onclick="closeDetailDrawer()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition">
         <i data-lucide="x" class="w-4 h-4"></i>
       </button>
     </div>
-    <div id="drawerBody" class="flex-1 overflow-y-auto p-5 space-y-5"></div>
-    <div id="drawerFooter" class="p-4 border-t border-slate-200 bg-slate-50 grid grid-cols-2 gap-2"></div>
+    <div id="drawerBody" class="flex-1 overflow-y-auto p-5 space-y-4"></div>
+    <div id="drawerFooter" class="p-4 border-t border-slate-200 grid grid-cols-2 gap-2.5 bg-slate-50"></div>
   </aside>
 
-  <!-- Command Palette (Ctrl+K) -->
-  <div id="cmdPalette" class="hidden fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-slate-900/50 backdrop-blur-sm" onclick="if(event.target===this) closeCommandPalette()">
-    <div class="w-full max-w-xl bg-white rounded-2xl border border-nu-orange/40 shadow-2xl overflow-hidden">
-      <div class="p-3.5 border-b border-slate-200 flex items-center gap-3">
-        <i data-lucide="search" class="w-5 h-5 text-nu-orange shrink-0"></i>
-        <input id="cmdInput" type="text" placeholder="พิมพ์ชื่อคณะ อาคาร อ่างเก็บน้ำ ประตู 4 คาเฟ่..."
-          class="w-full bg-transparent text-sm text-slate-900 focus:outline-none" autocomplete="off" />
-        <kbd class="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-500">ESC</kbd>
+  <!-- Command Palette (Ctrl + K) -->
+  <div id="cmdPalette" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-start justify-center pt-[12vh] px-4" onclick="if(event.target === this) closeCommandPalette()">
+    <div class="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="flex items-center gap-2.5 px-4 py-3 border-b border-slate-200">
+        <i data-lucide="search" class="w-4 h-4 text-nu-orange shrink-0"></i>
+        <input id="cmdInput" type="text" placeholder="พิมพ์ชื่อคณะ อาคาร หรือจุดฮิตรอบมอ..." class="w-full text-sm text-slate-900 focus:outline-none" />
+        <button onclick="closeCommandPalette()" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-500">ESC</button>
       </div>
-      <div id="cmdResults" class="max-h-80 overflow-y-auto p-2 space-y-1"></div>
+      <div id="cmdResults" class="max-h-72 overflow-y-auto p-2 space-y-0.5"></div>
     </div>
   </div>
 
@@ -853,6 +880,8 @@
     let routeTravelerMarker = null;
     let myLocationCoords = null;
     let myLocationMarker = null;
+    let myLocationAccuracyCircle = null;
+    let myLocationWatchId = null;
 
     function haversineMeters(lat1, lon1, lat2, lon2) {
       const R = 6371000;
@@ -943,29 +972,75 @@
         return;
       }
       const btn = document.getElementById("myLocBtn");
+      if (myLocationWatchId !== null) {
+        navigator.geolocation.clearWatch(myLocationWatchId);
+        myLocationWatchId = null;
+      }
       if (btn) {
         btn.disabled = true;
-        btn.innerHTML = `<span class="animate-spin inline-block w-3 h-3 border-2 border-blue-600 border-t-transparent rounded-full"></span> กำลังดึงตำแหน่ง...`;
+        btn.innerHTML = `<span class="animate-spin inline-block w-3 h-3 border-2 border-blue-600 border-t-transparent rounded-full"></span> กำลังจับสัญญาณ GPS...`;
       }
-      navigator.geolocation.getCurrentPosition(
+
+      let bestAccuracy = Infinity;
+      let hasCentered = false;
+
+      const finishUi = (accuracy) => {
+        if (!btn) return;
+        btn.disabled = false;
+        const accText = accuracy != null ? ` (±${Math.round(accuracy)} ม.)` : "";
+        btn.innerHTML = `<i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i> อัปเดตตำแหน่งฉันแล้ว${accText}`;
+        if (window.lucide) lucide.createIcons();
+      };
+
+      const stopWatch = () => {
+        if (myLocationWatchId !== null) {
+          navigator.geolocation.clearWatch(myLocationWatchId);
+          myLocationWatchId = null;
+        }
+      };
+
+      myLocationWatchId = navigator.geolocation.watchPosition(
         pos => {
-          myLocationCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          const { latitude, longitude, accuracy } = pos.coords;
+          // เลือกอัปเดตเฉพาะค่าที่แม่นกว่าเดิม หรืออัปเดตครั้งแรก
+          if (accuracy > bestAccuracy && hasCentered) return;
+          bestAccuracy = accuracy;
+
+          myLocationCoords = { lat: latitude, lng: longitude, accuracy };
           document.getElementById("routeOriginSelect").value = "__my_location__";
+
           if (myLocationMarker && map) map.removeLayer(myLocationMarker);
+          if (myLocationAccuracyCircle && map) map.removeLayer(myLocationAccuracyCircle);
+
           if (map) {
-            myLocationMarker = L.circleMarker([myLocationCoords.lat, myLocationCoords.lng], {
+            myLocationAccuracyCircle = L.circle([latitude, longitude], {
+              radius: accuracy,
+              color: "#2563EB",
+              weight: 1,
+              fillColor: "#3B82F6",
+              fillOpacity: 0.14
+            }).addTo(map);
+
+            myLocationMarker = L.circleMarker([latitude, longitude], {
               radius: 8, color: "#FFFFFF", weight: 3, fillColor: "#2563EB", fillOpacity: 1
-            }).bindTooltip("ตำแหน่งปัจจุบันของคุณ").addTo(map);
-            map.flyTo([myLocationCoords.lat, myLocationCoords.lng], 16, { duration: 0.9 });
+            }).bindTooltip(`ตำแหน่งปัจจุบันของคุณ (±${Math.round(accuracy)} ม.)`).addTo(map);
+
+            if (!hasCentered) {
+              map.flyTo([latitude, longitude], accuracy < 80 ? 17 : 15, { duration: 0.9 });
+              hasCentered = true;
+            }
           }
-          if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = `<i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i> อัปเดตตำแหน่งฉันแล้ว`;
-            if (window.lucide) lucide.createIcons();
+
+          finishUi(accuracy);
+          if (accuracy <= 30) {
+            stopWatch();
+            showToast(`จับตำแหน่งแม่นยำแล้ว (±${Math.round(accuracy)} ม.)`);
+          } else if (accuracy > 100) {
+            showToast(`พิกัดคลาดเคลื่อน ±${Math.round(accuracy)} ม. (แนะนำเปิดบนมือถือที่เปิด GPS)`);
           }
-          showToast("ดึงตำแหน่งปัจจุบันเรียบร้อย กด 'คำนวณเส้นทางจริง' ได้เลย!");
         },
         () => {
+          stopWatch();
           if (btn) {
             btn.disabled = false;
             btn.innerHTML = `<i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i> ใช้ตำแหน่งปัจจุบันของฉัน (GPS)`;
@@ -973,8 +1048,18 @@
           }
           showToast("ไม่สามารถเข้าถึงตำแหน่งได้ กรุณาอนุญาตการเข้าถึงตำแหน่ง (Location)");
         },
-        { enableHighAccuracy: true, timeout: 10000 }
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
+
+      // หยุด watch อัตโนมัติหลัง 12 วินาที เพื่อไม่เปลืองแบต
+      setTimeout(() => {
+        if (myLocationWatchId !== null) {
+          stopWatch();
+          if (myLocationCoords) {
+            finishUi(myLocationCoords.accuracy);
+          }
+        }
+      }, 12000);
     }
 
     function setRouteMode(mode) {
