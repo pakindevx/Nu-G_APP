@@ -1,0 +1,207 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&display=swap');
+
+:root {
+  --nu-orange: #F58220;
+  --nu-orange-dark: #D96B0E;
+  --nu-orange-soft: rgba(245, 130, 32, 0.10);
+  --nu-gray: #A7A9AC;
+  --nu-gray-dark: #4B5563;
+  --bg-canvas: #F8F9FA;
+  --surface: #FFFFFF;
+  --text-primary: #111827;
+  --text-secondary: #4B5563;
+  --border-color: #E5E7EB;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-sm: 0 1px 3px rgba(17, 24, 39, 0.06);
+  --shadow-md: 0 6px 18px rgba(17, 24, 39, 0.08);
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.site-header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-color);
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+  box-shadow: var(--shadow-sm);
+}
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--text-primary);
+}
+.brand-bar {
+  width: 6px;
+  height: 30px;
+  border-radius: 3px;
+  background: var(--nu-orange);
+}
+.brand-title {
+  font-weight: 700;
+  font-size: 1.05rem;
+  line-height: 1.15;
+}
+.brand-sub {
+  font-size: 0.75rem;
+  color: var(--nu-gray-dark);
+  display: block;
+}
+
+.nav-pills-nu .nav-link {
+  color: var(--text-secondary);
+  font-weight: 500;
+  font-size: 0.9rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+.nav-pills-nu .nav-link:hover {
+  color: var(--text-primary);
+  background: #F3F4F6;
+}
+.nav-pills-nu .nav-link.active {
+  color: var(--nu-orange-dark);
+  background: var(--nu-orange-soft);
+  border-color: rgba(245, 130, 32, 0.35);
+  font-weight: 600;
+}
+
+.page-banner {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-color);
+  padding: 1.75rem 0;
+}
+.breadcrumb {
+  margin-bottom: 0.5rem;
+  font-size: 0.85rem;
+}
+.breadcrumb-item a {
+  color: var(--nu-gray-dark);
+  text-decoration: none;
+}
+.breadcrumb-item.active {
+  color: var(--nu-orange-dark);
+  font-weight: 600;
+}
+
+.nu-card {
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+.nu-card-interactive {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+.nu-card-interactive:hover {
+  border-color: var(--nu-orange);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+.btn-nu-primary {
+  background: var(--nu-orange);
+  color: #FFFFFF;
+  border: 1px solid var(--nu-orange);
+  font-weight: 600;
+  border-radius: var(--radius-md);
+  padding: 0.55rem 1.1rem;
+}
+.btn-nu-primary:hover {
+  background: var(--nu-orange-dark);
+  border-color: var(--nu-orange-dark);
+  color: #FFFFFF;
+}
+.btn-nu-outline {
+  background: var(--surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  font-weight: 500;
+  border-radius: var(--radius-md);
+  padding: 0.55rem 1rem;
+}
+.btn-nu-outline:hover, .btn-nu-outline.active {
+  border-color: var(--nu-orange);
+  color: var(--nu-orange-dark);
+  background: var(--nu-orange-soft);
+}
+
+.badge-nu-gray {
+  background: #ECEEF0;
+  color: #374151;
+  font-weight: 500;
+}
+.badge-nu-orange {
+  background: var(--nu-orange-soft);
+  color: var(--nu-orange-dark);
+  border: 1px solid rgba(245, 130, 32, 0.3);
+  font-weight: 600;
+}
+
+.map-shell {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 1rem;
+  min-height: 620px;
+}
+#campusMap {
+  width: 100%;
+  height: 620px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  z-index: 1;
+}
+.place-list {
+  max-height: 410px;
+  overflow-y: auto;
+}
+.place-row {
+  padding: 0.75rem 0.9rem;
+  border-bottom: 1px solid var(--border-color);
+  cursor: pointer;
+  background: var(--surface);
+}
+.place-row:hover { background: #F9FAFB; }
+.place-row.selected {
+  background: var(--nu-orange-soft);
+  border-left: 4px solid var(--nu-orange);
+}
+
+.state-box {
+  padding: 2.5rem 1.25rem;
+  text-align: center;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-lg);
+}
+
+.site-footer {
+  background: var(--surface);
+  border-top: 1px solid var(--border-color);
+  margin-top: auto;
+  padding: 1.5rem 0;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+}
+
+@media (max-width: 991.98px) {
+  .map-shell { grid-template-columns: 1fr; }
+  #campusMap { height: 420px; }
+}

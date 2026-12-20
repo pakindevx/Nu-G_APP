@@ -1,0 +1,1492 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NU Campus Hub & Map Platform — มหาวิทยาลัยนเรศวร</title>
+
+  <!-- Fonts: IBM Plex Sans Thai + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"IBM Plex Sans Thai"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            nu: {
+              orange: '#F58220',
+              orangeDark: '#D96B0E',
+              orangeSoft: 'rgba(245, 130, 32, 0.10)',
+              gray: '#A7A9AC',
+              grayDark: '#374151',
+              bg: '#F8F9FA',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Leaflet.js -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      --nu-orange: #F58220;
+      --nu-orange-dark: #D96B0E;
+      --nu-gray: #A7A9AC;
+      --ease-silk: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'IBM Plex Sans Thai', sans-serif;
+      background-color: #F8F9FA;
+      color: #1F2937;
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(245, 130, 32, 0.08), transparent 36%),
+        radial-gradient(circle at 88% 92%, rgba(167, 169, 172, 0.15), transparent 40%),
+        linear-gradient(to right, rgba(167, 169, 172, 0.09) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(167, 169, 172, 0.09) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      background-attachment: fixed;
+      overflow-x: hidden;
+    }
+
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid #E5E7EB;
+      box-shadow: 0 4px 20px rgba(17, 24, 39, 0.04);
+      transition: transform 0.32s var(--ease-silk), box-shadow 0.32s var(--ease-silk), border-color 0.28s var(--ease-silk);
+    }
+
+    .card-hover-lift:hover {
+      transform: translateY(-4px);
+      border-color: rgba(245, 130, 32, 0.55);
+      box-shadow: 0 18px 34px -12px rgba(245, 130, 32, 0.2);
+    }
+
+    .glow-orange {
+      box-shadow: 0 10px 26px -6px rgba(245, 130, 32, 0.5);
+    }
+
+    .btn-spring {
+      transition: transform 0.22s var(--ease-silk), box-shadow 0.26s var(--ease-silk), background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .btn-spring:hover {
+      transform: translateY(-1.5px);
+    }
+    .btn-spring:active {
+      transform: scale(0.96);
+    }
+
+    .tab-panel:not(.hidden) {
+      animation: fadeSlideUp 0.42s var(--ease-silk);
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(14px) scale(0.992); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Smooth Command Palette & Drawer Transitions */
+    #cmdPalette {
+      transition: opacity 0.26s var(--ease-silk);
+    }
+    #cmdPalette > div {
+      transition: transform 0.3s var(--ease-silk), opacity 0.26s var(--ease-silk);
+    }
+    #detailDrawer {
+      transition: transform 0.38s var(--ease-silk);
+    }
+    #detailOverlay {
+      transition: opacity 0.3s var(--ease-silk);
+    }
+
+    /* Smooth Ambient Hero Canvas */
+    #heroAmbientCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .hero-glow-text {
+      background: linear-gradient(110deg, #111827 0%, #374151 35%, #F58220 75%, #D96B0E 100%);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: shimmerText 7s ease-in-out infinite alternate;
+    }
+    @keyframes shimmerText {
+      from { background-position: 0% center; }
+      to { background-position: 100% center; }
+    }
+
+    /* Smooth Leaflet Zoom & Markers */
+    .leaflet-marker-icon,
+    .leaflet-zoom-anim .leaflet-zoom-animated {
+      transition: transform 0.35s var(--ease-silk), opacity 0.25s ease;
+    }
+
+    /* ===== REAL-ROAD ROUTE & LIVE MARKER GIMMICKS ===== */
+    .animated-route-flow {
+      stroke-dasharray: 10 10;
+      animation: routeDashFlow 0.75s linear infinite;
+    }
+    @keyframes routeDashFlow {
+      from { stroke-dashoffset: 20; }
+      to { stroke-dashoffset: 0; }
+    }
+
+    .shuttle-bus-marker {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      border: 3px solid #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      box-shadow: 0 0 0 6px rgba(245, 130, 32, 0.22), 0 8px 18px rgba(17, 24, 39, 0.28);
+      animation: shuttlePulse 1.6s ease-in-out infinite;
+    }
+    @keyframes shuttlePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+
+    .nu-route-traveler {
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      background: #111827;
+      border: 2.5px solid #F58220;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      box-shadow: 0 0 0 6px rgba(245, 130, 32, 0.24), 0 6px 16px rgba(0, 0, 0, 0.28);
+    }
+
+    .nu-marker-wrap {
+      position: relative;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .nu-marker-core {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+      z-index: 2;
+    }
+    .nu-radar-ring {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      border: 2px solid #F58220;
+      animation: radarPing 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+      z-index: 1;
+    }
+    @keyframes radarPing {
+      0% { transform: scale(0.5); opacity: 0.9; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Navbar -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200">
+    <div class="h-1 bg-gradient-to-r from-[#F58220] via-[#D96B0E] to-[#A7A9AC]"></div>
+    <div class="max-w-[1600px] mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <button onclick="switchTab('home')" class="flex items-center gap-2.5 text-left group">
+        <div class="w-9 h-9 rounded-xl bg-nu-orange text-white font-bold flex items-center justify-center shadow-sm group-hover:scale-105 transition">
+          NU
+        </div>
+        <div class="leading-tight">
+          <div class="text-sm font-bold text-slate-900">NU Campus Hub</div>
+          <div class="text-[11px] text-slate-500">มหาวิทยาลัยนเรศวร</div>
+        </div>
+      </button>
+
+      <nav class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+        <button data-tab="home" onclick="switchTab('home')" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">หน้าแรก</button>
+        <button data-tab="map" onclick="switchTab('map')" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">แผนที่สด</button>
+        <button data-tab="faculties" onclick="switchTab('faculties')" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">คณะและอาคาร</button>
+        <button data-tab="services" onclick="switchTab('services')" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">รอบมอ</button>
+        <button data-tab="transport" onclick="switchTab('transport')" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">รถป๊อป</button>
+        <button data-tab="checklist" onclick="switchTab('checklist')" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">เช็กลิสต์</button>
+      </nav>
+
+      <button onclick="openCommandPalette()" class="btn-spring px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-orange-50 border border-slate-200 hover:border-nu-orange/50 text-xs font-semibold text-slate-700 flex items-center gap-2">
+        <i data-lucide="search" class="w-3.5 h-3.5 text-nu-orange"></i>
+        <span class="hidden sm:inline">ค้นหา</span>
+        <kbd class="hidden sm:inline font-mono text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-500">Ctrl+K</kbd>
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 py-5">
+    <!-- ================= TAB 0: HOME (MINIMALIST & IMPACTFUL HERO) ================= -->
+    <section id="tab-home" class="tab-panel">
+      <div class="relative min-h-[calc(100vh-140px)] flex flex-col items-center justify-center rounded-3xl glass-panel border border-slate-200 overflow-hidden px-6 py-16 text-center">
+        <!-- Interactive Floating Particle & Magnetic Grid Canvas -->
+        <canvas id="heroAmbientCanvas"></canvas>
+
+        <!-- Subtle Ambient Orbs -->
+        <div class="pointer-events-none absolute -top-28 -left-24 w-96 h-96 rounded-full bg-nu-orange/12 blur-3xl"></div>
+        <div class="pointer-events-none absolute -bottom-28 -right-24 w-96 h-96 rounded-full bg-nu-gray/25 blur-3xl"></div>
+
+        <div class="relative z-10 max-w-2xl mx-auto flex flex-col items-center gap-6">
+          <!-- Status Badge -->
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 border border-nu-orange/30 shadow-sm text-xs font-semibold text-nu-orangeDark">
+            <span class="relative flex h-2 w-2">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-nu-orange opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2 w-2 bg-nu-orange"></span>
+            </span>
+            <span>OSRM Real-Road Engine · Live</span>
+          </div>
+
+          <!-- Bold Punchy Headline -->
+          <div class="space-y-3">
+            <h1 class="text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight leading-[1.08] hero-glow-text">
+              NU Campus Hub
+            </h1>
+            <p class="text-base sm:text-lg text-slate-600 font-medium max-w-lg mx-auto leading-relaxed">
+              แผนที่ เส้นทางจริง และจุดฮิตวัยรุ่น ม.นเรศวร ในที่เดียว
+            </p>
+          </div>
+
+          <!-- Compact Floating Glass Pill CTAs -->
+          <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <button onclick="switchTab('map')" class="btn-spring px-6 py-3 rounded-full bg-nu-orange hover:bg-nu-orangeDark text-white text-sm font-bold flex items-center gap-2 glow-orange">
+              <i data-lucide="navigation" class="w-4 h-4"></i> เปิดแผนที่สด
+            </button>
+            <button onclick="switchTab('transport')" class="btn-spring px-6 py-3 rounded-full bg-white/95 hover:bg-orange-50 border border-slate-200 hover:border-nu-orange/50 text-slate-800 text-sm font-semibold flex items-center gap-2 shadow-sm">
+              <i data-lucide="bus" class="w-4 h-4 text-nu-orange"></i> ดูเส้นทางรถป๊อป
+            </button>
+            <button onclick="openCommandPalette()" class="btn-spring px-5 py-3 rounded-full bg-slate-100/90 hover:bg-white border border-slate-200 text-slate-700 text-sm font-semibold flex items-center gap-2">
+              <i data-lucide="search" class="w-4 h-4 text-slate-500"></i> ค้นหาด่วน
+              <kbd class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-500">Ctrl+K</kbd>
+            </button>
+          </div>
+
+          <!-- Sleek Minimal Live Stats Ticker Strip (3 Compact Metrics) -->
+          <div class="mt-2 inline-flex flex-wrap items-center justify-center gap-x-5 gap-y-2 px-5 py-2.5 rounded-full bg-white/85 backdrop-blur-md border border-slate-200 shadow-sm text-xs font-mono text-slate-600" id="homeStatsStrip"></div>
+
+          <!-- Quick-Jump Showcase Pills -->
+          <div class="pt-2 flex flex-wrap items-center justify-center gap-2">
+            <span class="text-[11px] font-medium text-slate-400 mr-1">พุ่งไปยัง:</span>
+            <button onclick="focusItemOnMap('nu-reservoir', true)" class="btn-spring px-3.5 py-1.5 rounded-full bg-white/85 hover:bg-orange-50 border border-slate-200 hover:border-nu-orange/45 text-xs font-medium text-slate-700 flex items-center gap-1.5">
+              <i data-lucide="sun" class="w-3.5 h-3.5 text-nu-orange"></i> อ่างเก็บน้ำ มน.
+            </button>
+            <button onclick="focusItemOnMap('qs', true)" class="btn-spring px-3.5 py-1.5 rounded-full bg-white/85 hover:bg-orange-50 border border-slate-200 hover:border-nu-orange/45 text-xs font-medium text-slate-700 flex items-center gap-1.5">
+              <i data-lucide="landmark" class="w-3.5 h-3.5 text-slate-500"></i> ตึก QS
+            </button>
+            <button onclick="focusItemOnMap('sci', true)" class="btn-spring px-3.5 py-1.5 rounded-full bg-white/85 hover:bg-orange-50 border border-slate-200 hover:border-nu-orange/45 text-xs font-medium text-slate-700 flex items-center gap-1.5">
+              <i data-lucide="flask-conical" class="w-3.5 h-3.5 text-nu-orange"></i> คณะวิทย์ฯ
+            </button>
+            <button onclick="focusItemOnMap('gate4-food', true)" class="btn-spring px-3.5 py-1.5 rounded-full bg-white/85 hover:bg-orange-50 border border-slate-200 hover:border-nu-orange/45 text-xs font-medium text-slate-700 flex items-center gap-1.5">
+              <i data-lucide="utensils" class="w-3.5 h-3.5 text-emerald-600"></i> ประตู 4
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 1: LIVE MAP ================= -->
+    <section id="tab-map" class="tab-panel hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- Sidebar -->
+        <aside class="lg:col-span-4 xl:col-span-3 glass-panel rounded-2xl p-4 space-y-4">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-nu-orange absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="mapSearchInput" type="text" placeholder="ค้นหาคณะ อาคาร ตลาด..."
+              class="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs focus:outline-none focus:border-nu-orange focus:bg-white transition" />
+            <button id="clearMapSearch" onclick="clearMapSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <div class="flex flex-wrap gap-1" id="mapCategoryPills"></div>
+
+          <!-- Route Simulator Controls -->
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
+                <i data-lucide="route" class="w-3.5 h-3.5 text-nu-orange"></i> นำทางถนนจริง (OSRM)
+              </span>
+              <span id="routeStatusBadge" class="text-[10px] font-mono px-1.5 py-0.5 rounded border bg-slate-100 text-slate-600 border-slate-200">พร้อมใช้งาน</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1 bg-slate-200/70 p-0.5 rounded-lg">
+              <button id="modeFootBtn" onclick="setRouteMode('foot')" class="py-1.5 rounded-md text-[11px] font-bold flex items-center justify-center gap-1 bg-nu-orange text-white transition">เดินเท้า</button>
+              <button id="modeDriveBtn" onclick="setRouteMode('driving')" class="py-1.5 rounded-md text-[11px] font-bold flex items-center justify-center gap-1 text-slate-600 hover:text-slate-900 transition">ขับรถ</button>
+            </div>
+            <select id="routeOriginSelect" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-nu-orange"></select>
+            <select id="routeDestSelect" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-nu-orange"></select>
+            <button id="calcRouteBtn" onclick="handleRouteButton()" class="btn-spring w-full py-2 rounded-lg bg-nu-orange hover:bg-nu-orangeDark text-white text-xs font-bold flex items-center justify-center gap-1.5">
+              <i data-lucide="navigation" class="w-3.5 h-3.5"></i> คำนวณเส้นทางจริง
+            </button>
+
+            <div id="routePanel" class="hidden pt-2 border-t border-slate-200 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-500">ระยะทาง: <strong id="routeDistance" class="text-slate-900">-</strong></span>
+                <span class="text-slate-500">เวลา: <strong id="routeEta" class="text-nu-orange">-</strong></span>
+              </div>
+              <div class="flex gap-1.5">
+                <a id="gmapsRouteLink" href="#" target="_blank" rel="noopener" class="flex-1 py-1.5 rounded-lg bg-white border border-slate-200 text-center text-[11px] font-semibold text-slate-700 hover:border-nu-orange transition">เปิดใน Google Maps</a>
+                <button onclick="clearRoute()" class="px-2.5 py-1.5 rounded-lg bg-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-slate-300 transition">ล้าง</button>
+              </div>
+            </div>
+
+            <!-- Instant Live Shuttle Gimmick Triggers -->
+            <div class="pt-2 border-t border-slate-200 space-y-1.5">
+              <div class="text-[10px] font-semibold text-slate-500">จำลองรถไฟฟ้า มน. วิ่งตามถนนจริง (คลิกเดียว)</div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button onclick="showShuttleOnMap('yellow')" class="btn-spring py-1.5 px-2 rounded-lg bg-yellow-50 hover:bg-yellow-100 border border-yellow-400/50 text-[11px] font-bold text-yellow-700 flex items-center justify-center gap-1">
+                  🚌 สายสีเหลือง
+                </button>
+                <button onclick="showShuttleOnMap('red')" class="btn-spring py-1.5 px-2 rounded-lg bg-red-50 hover:bg-red-100 border border-red-400/50 text-[11px] font-bold text-red-700 flex items-center justify-center gap-1">
+                  🚌 สายสีแดง
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Place List Header & Scrollable List -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-700">
+              <span>รายการสถานที่</span>
+              <span id="mapResultCount" class="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-mono text-[10px] text-slate-600">0</span>
+            </div>
+            <div id="mapPlaceList" class="max-h-[300px] overflow-y-auto pr-1 space-y-1.5"></div>
+          </div>
+        </aside>
+
+        <!-- Map Canvas Column -->
+        <div class="lg:col-span-8 xl:col-span-9 space-y-3">
+          <!-- Active Live Shuttle Banner -->
+          <div id="activeShuttleBanner" class="hidden glass-panel rounded-2xl p-3 border border-nu-orange/35 space-y-1.5">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="shuttleBannerDot" class="w-2.5 h-2.5 rounded-full bg-nu-orange shrink-0 animate-pulse"></span>
+                <strong id="shuttleBannerTitle" class="text-slate-900 truncate">รถไฟฟ้า มน. กำลังวิ่ง</strong>
+              </div>
+              <div class="flex items-center gap-3 shrink-0 font-mono text-[11px]">
+                <span id="shuttleBannerDist" class="text-slate-500">ระยะถนนจริง: -</span>
+                <span id="shuttleBannerPct" class="font-bold text-nu-orange">0%</span>
+                <button onclick="clearShuttleOverlay()" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 font-sans font-semibold transition">ปิด</button>
+              </div>
+            </div>
+            <div class="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+              <div id="shuttleBannerBar" class="h-full rounded-full bg-nu-orange transition-all duration-150" style="width: 0%"></div>
+            </div>
+            <div id="shuttleBannerSub" class="text-[11px] text-slate-500 truncate">กำลังดึงเส้นทางถนนจริง...</div>
+          </div>
+
+          <div class="relative glass-panel rounded-2xl overflow-hidden border border-slate-200">
+            <div id="campusMap" class="w-full h-[64vh] min-h-[440px]"></div>
+            <div class="absolute bottom-3 right-3 z-[400] bg-white/90 backdrop-blur-md border border-slate-200 rounded-xl px-3 py-1.5 shadow-sm flex items-center gap-3 text-[11px] font-mono text-slate-600">
+              <span id="telemetryEngine" class="flex items-center gap-1.5 font-semibold text-emerald-600">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> พร้อมใช้งาน
+              </span>
+              <span class="text-slate-300">|</span>
+              <span>หมุด: <strong id="telemetryCount">0</strong></span>
+              <span>Z:<strong id="telemetryZoom">15</strong></span>
+              <span id="telemetryCoords" class="hidden sm:inline">16.7440, 100.1940</span>
+              <span id="telemetryClock" class="text-slate-800 font-semibold">--:--:--</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: FACULTIES & BUILDINGS ================= -->
+    <section id="tab-faculties" class="tab-panel hidden space-y-6">
+      <div class="glass-panel rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="text-xs font-mono font-bold text-nu-orange mb-1">FACULTIES & BUILDINGS</div>
+          <h1 class="text-2xl font-bold text-slate-900">คณะและอาคารเรียน มหาวิทยาลัยนเรศวร</h1>
+          <p class="text-sm text-slate-500">เลือกดูรายละเอียดใน Drawer หรือคำนวณเส้นทางจริงบนแผนที่</p>
+        </div>
+        <div class="flex flex-wrap gap-1.5" id="facultyClusterFilters"></div>
+      </div>
+
+      <div>
+        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-2">
+          <i data-lucide="graduation-cap" class="w-4 h-4 text-nu-orange"></i> คณะภายในมหาวิทยาลัย
+        </h2>
+        <div id="facultiesGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      </div>
+
+      <div>
+        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-2">
+          <i data-lucide="landmark" class="w-4 h-4 text-slate-700"></i> อาคารเรียนรวม หอพักใน และแลนด์มาร์ก
+        </h2>
+        <div id="buildingsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: POPULAR AROUND NU & SERVICES ================= -->
+    <section id="tab-services" class="tab-panel hidden space-y-5">
+      <div class="glass-panel rounded-2xl p-5 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-mono font-bold text-nu-orange mb-1">AROUND CAMPUS & SERVICES</div>
+            <h1 class="text-2xl font-bold text-slate-900">ร้านค้าและพิกัดฮิตรอบมอ (ประตู 4–6)</h1>
+            <p class="text-sm text-slate-500">รวมร้านอาหาร คาเฟ่อ่านหนังสือ ร้านสะดวกซื้อ ร้านถ่ายเอกสาร และจุดพักผ่อนยอดนิยม</p>
+          </div>
+          <div class="relative w-full md:w-72">
+            <i data-lucide="search" class="w-4 h-4 text-nu-orange absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="serviceSearchInput" type="text" placeholder="ค้นหาร้าน คาเฟ่ ประตู 4..."
+              class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-sm focus:outline-none focus:border-nu-orange focus:bg-white transition" />
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-1.5" id="serviceCategoryFilters"></div>
+      </div>
+      <div id="servicesGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ================= TAB 4: SHUTTLE BUS ================= -->
+    <section id="tab-transport" class="tab-panel hidden space-y-5">
+      <div class="glass-panel rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="text-xs font-mono font-bold text-nu-orange mb-1">NU TRANSIT · ขสมน.</div>
+          <h1 class="text-2xl font-bold text-slate-900">เส้นทางรถไฟฟ้าสวัสดิการ (รถป๊อป มน.)</h1>
+          <p class="text-sm text-slate-500">อัปเดตตามสายรถไฟฟ้าหลักจริงของมหาวิทยาลัยนเรศวร (สายสีเหลือง และสายสีแดง) พร้อมจำลองวิ่งตามถนนจริงด้วย OSRM</p>
+        </div>
+        <a href="https://transit.nu.ac.th/" target="_blank" rel="noopener"
+          class="btn-spring shrink-0 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-nu-orange text-white text-xs font-bold flex items-center gap-2 transition">
+          <i data-lucide="radio" class="w-3.5 h-3.5"></i> ดูตำแหน่งรถจริงที่ NU Transit
+        </a>
+      </div>
+      <div id="shuttleGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- ================= TAB 5: CHECKLIST ================= -->
+    <section id="tab-checklist" class="tab-panel hidden space-y-5">
+      <div class="glass-panel rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="text-xs font-mono font-bold text-nu-orange mb-1">STUDENT CHECKLIST</div>
+          <h1 class="text-2xl font-bold text-slate-900">เช็กลิสต์เตรียมตัวนิสิต มน.</h1>
+          <p class="text-sm text-slate-500">บันทึกความคืบหน้าอัตโนมัติในเบราว์เซอร์</p>
+        </div>
+        <div class="w-full md:w-64 space-y-1.5">
+          <div class="flex justify-between text-xs font-mono">
+            <span class="text-slate-600">ความคืบหน้า</span>
+            <span id="checklistPercent" class="text-nu-orange font-bold">0%</span>
+          </div>
+          <div class="h-2.5 rounded-full bg-slate-200 overflow-hidden">
+            <div id="checklistBar" class="h-full rounded-full bg-gradient-to-r from-nu-orange to-emerald-500 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+      <div id="checklistContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 bg-white/80 mt-6">
+    <div class="max-w-[1600px] mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-slate-500">
+      <div><strong class="text-slate-800">NU Campus Hub & Map Platform</strong> · อัตลักษณ์สีเทา-แสด-ขาว (#A7A9AC · #F58220 · #FFFFFF)</div>
+      <div>Routing Engine: OSRM Public API + LocalStorage Cache · Fallback Ready</div>
+    </div>
+  </footer>
+
+  <!-- Slide-over Detail Inspector Drawer -->
+  <div id="detailOverlay" onclick="closeDetailDrawer()" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-50 transition-opacity"></div>
+  <aside id="detailDrawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-white border-l border-slate-200 shadow-2xl z-50 translate-x-full transition-transform duration-300 ease-out flex flex-col">
+    <div class="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+      <div class="flex items-center gap-2">
+        <span id="drawerBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-50 text-nu-orangeDark border border-nu-orange/30"></span>
+        <span id="drawerCode" class="font-mono text-xs text-slate-500"></span>
+      </div>
+      <button onclick="closeDetailDrawer()" class="w-8 h-8 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-600 transition">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <div id="drawerBody" class="flex-1 overflow-y-auto p-5 space-y-5"></div>
+    <div id="drawerFooter" class="p-4 border-t border-slate-200 bg-slate-50 grid grid-cols-2 gap-2"></div>
+  </aside>
+
+  <!-- Command Palette (Ctrl+K) -->
+  <div id="cmdPalette" class="hidden fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-slate-900/50 backdrop-blur-sm" onclick="if(event.target===this) closeCommandPalette()">
+    <div class="w-full max-w-xl bg-white rounded-2xl border border-nu-orange/40 shadow-2xl overflow-hidden">
+      <div class="p-3.5 border-b border-slate-200 flex items-center gap-3">
+        <i data-lucide="search" class="w-5 h-5 text-nu-orange shrink-0"></i>
+        <input id="cmdInput" type="text" placeholder="พิมพ์ชื่อคณะ อาคาร อ่างเก็บน้ำ ประตู 4 คาเฟ่..."
+          class="w-full bg-transparent text-sm text-slate-900 focus:outline-none" autocomplete="off" />
+        <kbd class="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-500">ESC</kbd>
+      </div>
+      <div id="cmdResults" class="max-h-80 overflow-y-auto p-2 space-y-1"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 translate-y-20 opacity-0 pointer-events-none z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl flex items-center gap-2 text-xs font-medium">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-nu-orange"></i>
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS & EMBEDDED CAMPUS DATA (ZERO "Failed to fetch")
+    // =========================================================================
+    const MAP_STATE_KEY = "nu_campus_map_state_v1";
+    const ROUTE_CACHE_KEY = "nu_route_cache_v1";
+
+    const CAMPUS_DATA = {
+      center: { lat: 16.7442, lng: 100.1938, zoom: 15 },
+      faculties: [
+        { id: "sci", name: "คณะวิทยาศาสตร์", code: "SC", cluster: "วิทยาศาสตร์และเทคโนโลยี", lat: 16.7419, lng: 100.1942, color: "#F58220", hours: "08:30 - 16:30 น.", summary: "อาคารเรียนและห้องปฏิบัติการหลักของสายวิทยาศาสตร์" },
+        { id: "eng", name: "คณะวิศวกรรมศาสตร์", code: "EN", cluster: "วิทยาศาสตร์และเทคโนโลยี", lat: 16.7429, lng: 100.1965, color: "#D96B0E", hours: "08:30 - 16:30 น.", summary: "กลุ่มอาคารเรียนและโรงฝึกงานวิศวกรรมศาสตร์" },
+        { id: "agri", name: "คณะเกษตรศาสตร์ฯ", code: "AG", cluster: "วิทยาศาสตร์และเทคโนโลยี", lat: 16.7484, lng: 100.1895, color: "#16A34A", hours: "08:30 - 16:30 น.", summary: "คณะเกษตรศาสตร์ ทรัพยากรธรรมชาติและสิ่งแวดล้อม" },
+        { id: "med", name: "คณะแพทยศาสตร์", code: "MD", cluster: "วิทยาศาสตร์สุขภาพ", lat: 16.7478, lng: 100.1981, color: "#DC2626", hours: "08:00 - 16:30 น.", summary: "ศูนย์แพทยศาสตร์และโรงพยาบาลมหาวิทยาลัยนเรศวร" },
+        { id: "pharm", name: "คณะเภสัชศาสตร์", code: "PH", cluster: "วิทยาศาสตร์สุขภาพ", lat: 16.7468, lng: 100.1969, color: "#059669", hours: "08:30 - 16:30 น.", summary: "อาคารเรียนและปฏิบัติการทางเภสัชศาสตร์" },
+        { id: "ph", name: "คณะสาธารณสุขศาสตร์", code: "PU", cluster: "วิทยาศาสตร์สุขภาพ", lat: 16.7458, lng: 100.1988, color: "#0891B2", hours: "08:30 - 16:30 น.", summary: "คณะสาธารณสุขศาสตร์ ฝั่งโรงพยาบาล มน." },
+        { id: "hu", name: "คณะมนุษยศาสตร์", code: "HU", cluster: "มนุษยศาสตร์และสังคมศาสตร์", lat: 16.7455, lng: 100.1904, color: "#7C3AED", hours: "08:30 - 16:30 น.", summary: "ศูนย์รวมสาขาภาษา ศิลปะ และมนุษยศาสตร์" },
+        { id: "soc", name: "คณะสังคมศาสตร์", code: "SO", cluster: "มนุษยศาสตร์และสังคมศาสตร์", lat: 16.7445, lng: 100.1912, color: "#2563EB", hours: "08:30 - 16:30 น.", summary: "คณะสังคมศาสตร์ ใกล้ลานกิจกรรมและตึก QS" },
+        { id: "bec", name: "คณะบริหารธุรกิจ เศรษฐศาสตร์และการสื่อสาร", code: "BEC", cluster: "มนุษยศาสตร์และสังคมศาสตร์", lat: 16.7438, lng: 100.1896, color: "#EA580C", hours: "08:30 - 16:30 น.", summary: "อาคารเรียนกลุ่มบริหารธุรกิจและนิเทศศาสตร์" }
+      ],
+      buildings: [
+        { id: "qs", name: "อาคารเฉลิมพระเกียรติ 72 พรรษา (QS)", code: "QS", facultyName: "อาคารเรียนรวม", lat: 16.7465, lng: 100.1924, color: "#374151", hours: "07:00 - 20:00 น.", summary: "ศูนย์รวมรายวิชา GE และจุดนัดพบหลักของนิสิต มน." },
+        { id: "library", name: "สำนักหอสมุด มน.", code: "LIB", facultyName: "ส่วนกลาง", lat: 16.7461, lng: 100.1938, color: "#1D4ED8", hours: "08:30 - 21:00 น.", summary: "พื้นที่อ่านหนังสือ ห้องกลุ่ม และแหล่งค้นคว้าขนาดใหญ่" },
+        { id: "nu-dorm", name: "หอพักนิสิต มน. (หอใน)", code: "DORM", facultyName: "หอพักในมหาวิทยาลัย", lat: 16.7371, lng: 100.1996, color: "#4B5563", hours: "24 ชม.", summary: "โซนหอพักนิสิตภายในและจุดขึ้นรถไฟฟ้าหลัก" },
+        { id: "nu-reservoir", name: "อ่างเก็บน้ำ มน.", code: "LAKE", facultyName: "แลนด์มาร์กพักผ่อน", lat: 16.7405, lng: 100.1920, color: "#0284C7", hours: "เปิดตลอดวัน", summary: "จุดวิ่งออกกำลังกายตอนเย็นและชมพระอาทิตย์ตกยอดฮิต" }
+      ],
+      places: [
+        { id: "gate4-food", name: "ตลาดนัดประตู 4 (ท่าโพธิ์)", category: "market", categoryLabel: "ตลาด/ของกิน", lat: 16.7493, lng: 100.1912, color: "#10B981", note: "สตรีทฟู้ดและของกินยามเย็นยอดฮิตของเด็ก มน." },
+        { id: "gate5-cafe", name: "โซนคาเฟ่ประตู 5", category: "cafe", categoryLabel: "คาเฟ่", lat: 16.7470, lng: 100.1870, color: "#92400E", note: "ร้านกาแฟและ Co-working สำหรับนั่งทำงานช่วงสอบ" },
+        { id: "gate6-food", name: "ร้านอาหารตามสั่งประตู 6", category: "food", categoryLabel: "ร้านอาหาร", lat: 16.7385, lng: 100.1972, color: "#F97316", note: "แหล่งของกินราคานิสิต ใกล้โซนหอใน" },
+        { id: "7eleven-gate4", name: "7-Eleven หน้าประตู 4", category: "convenience", categoryLabel: "สะดวกซื้อ", lat: 16.7490, lng: 100.1919, color: "#0D9488", note: "เปิด 24 ชั่วโมง แวะซื้อของก่อนเข้าหอหรืออ่านหนังสือ" },
+        { id: "copy-qs", name: "ร้านถ่ายเอกสารใกล้ตึก QS", category: "copy", categoryLabel: "ถ่ายเอกสาร", lat: 16.7460, lng: 100.1916, color: "#64748B", note: "ปริ้นงาน ชีทสรุป และเข้าเล่มรายงานด่วน" }
+      ],
+      // อัปเดตเป็น 2 สายหลักจริงของ ขสมน. (NU Transit)
+      shuttleLines: [
+        {
+          id: "yellow",
+          name: "สายสีเหลือง (รถไฟฟ้า มน. - ขสมน.)",
+          color: "#EAB308",
+          desc: "เส้นทางจำลองจุดจอดสำคัญตามถนนจริง (ตรวจสอบตำแหน่งรถสดและจุดจอดล่าสุดได้ที่ transit.nu.ac.th)",
+          stopIds: ["nu-dorm", "sci", "eng", "library", "qs", "nu-dorm"]
+        },
+        {
+          id: "red",
+          name: "สายสีแดง (รถไฟฟ้า มน. - ขสมน.)",
+          color: "#DC2626",
+          desc: "เส้นทางจำลองจุดจอดสำคัญเชื่อมกลุ่มมนุษยศาสตร์-สังคมศาสตร์ และโซนวิทยาศาสตร์สุขภาพ (ตรวจสอบรถสดได้ที่ transit.nu.ac.th)",
+          stopIds: ["nu-dorm", "gate6-food", "bec", "hu", "qs", "pharm", "med", "nu-dorm"]
+        }
+      ],
+      checklist: [
+        { group: "ก่อนเปิดเทอม", items: ["ตรวจตารางเรียนและอาคารเรียน (QS / คณะ)", "เปิดแอปนำทางเช็กจุดขึ้นรถไฟฟ้า มน. ใกล้หอ", "เตรียมบัตรนิสิตและอุปกรณ์การเรียน"] },
+        { group: "เอาตัวรอดในมอ", items: ["เซฟพิกัดร้านถ่ายเอกสารและร้านข้าวประจำ", "เช็กเวลาเปิด-ปิดสำนักหอสมุดช่วงสอบ", "ชวนเพื่อนไปวิ่งหรือนั่งชิลที่อ่างเก็บน้ำ มน."] }
+      ]
+    };
+
+    const ALL_ITEMS = [
+      ...CAMPUS_DATA.faculties.map(f => ({ ...f, kind: "faculty", kindLabel: "คณะ" })),
+      ...CAMPUS_DATA.buildings.map(b => ({ ...b, kind: "building", kindLabel: "อาคาร" })),
+      ...CAMPUS_DATA.places.map(p => ({ ...p, kind: "place", kindLabel: p.categoryLabel }))
+    ];
+
+    function getRouteCache() {
+      try { return JSON.parse(localStorage.getItem(ROUTE_CACHE_KEY) || "{}"); }
+      catch (e) { return {}; }
+    }
+
+    // =========================================================================
+    // 4. HOME TAB (MINIMAL STATS TICKER & AMBIENT PARTICLE CANVAS)
+    // =========================================================================
+    function renderHome() {
+      const totalPlaces = CAMPUS_DATA.faculties.length + CAMPUS_DATA.buildings.length + CAMPUS_DATA.places.length;
+      const strip = document.getElementById("homeStatsStrip");
+      if (strip) {
+        strip.innerHTML = `
+          <span class="flex items-center gap-1.5">
+            <span class="font-bold text-slate-900">${totalPlaces}</span>
+            <span>สถานที่จริง</span>
+          </span>
+          <span class="text-slate-300">|</span>
+          <span class="flex items-center gap-1.5">
+            <span class="font-bold text-nu-orange">OSRM</span>
+            <span>เส้นทางจริง</span>
+          </span>
+          <span class="text-slate-300">|</span>
+          <span class="flex items-center gap-1.5 text-emerald-600 font-semibold">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            LIVE
+          </span>
+        `;
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function initHeroAmbientCanvas() {
+      const canvas = document.getElementById("heroAmbientCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      let width = 0, height = 0;
+      const mouse = { x: -9999, y: -9999 };
+      const particles = [];
+      const COUNT = 38;
+
+      function resize() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        width = canvas.width = rect.width;
+        height = canvas.height = rect.height;
+      }
+      resize();
+      window.addEventListener("resize", resize);
+
+      canvas.parentElement.addEventListener("mousemove", e => {
+        const rect = canvas.getBoundingClientRect();
+        mouse.x = e.clientX - rect.left;
+        mouse.y = e.clientY - rect.top;
+      });
+      canvas.parentElement.addEventListener("mouseleave", () => {
+        mouse.x = -9999;
+        mouse.y = -9999;
+      });
+
+      for (let i = 0; i < COUNT; i++) {
+        particles.push({
+          x: Math.random() * (width || 1000),
+          y: Math.random() * (height || 600),
+          vx: (Math.random() - 0.5) * 0.45,
+          vy: (Math.random() - 0.5) * 0.45,
+          r: Math.random() * 2.2 + 1.5,
+          isOrange: i % 3 === 0
+        });
+      }
+
+      function tick() {
+        if (activeTab === "home") {
+          ctx.clearRect(0, 0, width, height);
+
+          for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+
+            const dx = mouse.x - p.x;
+            const dy = mouse.y - p.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 160 && dist > 1) {
+              p.x += (dx / dist) * 0.6;
+              p.y += (dy / dist) * 0.6;
+            }
+
+            if (p.x < 0 || p.x > width) p.vx *= -1;
+            if (p.y < 0 || p.y > height) p.vy *= -1;
+
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fillStyle = p.isOrange ? "rgba(245, 130, 32, 0.55)" : "rgba(167, 169, 172, 0.5)";
+            ctx.fill();
+
+            for (let j = i + 1; j < particles.length; j++) {
+              const q = particles[j];
+              const d = Math.hypot(p.x - q.x, p.y - q.y);
+              if (d < 125) {
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(q.x, q.y);
+                ctx.strokeStyle = p.isOrange || q.isOrange
+                  ? `rgba(245, 130, 32, ${(1 - d / 125) * 0.16})`
+                  : `rgba(167, 169, 172, ${(1 - d / 125) * 0.22})`;
+                ctx.lineWidth = 1;
+                ctx.stroke();
+              }
+            }
+          }
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    function setRouteCache(key, data) {
+      try {
+        const cache = getRouteCache();
+        cache[key] = data;
+        localStorage.setItem(ROUTE_CACHE_KEY, JSON.stringify(cache));
+      } catch (e) {}
+    }
+
+    function updateEngineTelemetry(status, label) {
+      const el = document.getElementById("telemetryEngine");
+      const badge = document.getElementById("routeStatusBadge");
+      const colorClass = status === "live" ? "text-emerald-600" : status === "cache" ? "text-nu-orange" : "text-amber-600";
+      const dotClass = status === "live" ? "bg-emerald-500" : status === "cache" ? "bg-nu-orange" : "bg-amber-500";
+      if (el) el.innerHTML = `<span class="w-2 h-2 rounded-full ${dotClass} animate-pulse"></span> ${label}`;
+      if (el) el.className = `flex items-center gap-1.5 font-semibold ${colorClass}`;
+      if (badge) {
+        badge.textContent = label;
+        badge.className = `text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+          status === "live" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
+          status === "cache" ? "bg-orange-50 text-nu-orangeDark border-nu-orange/30" :
+          "bg-amber-50 text-amber-700 border-amber-200"
+        }`;
+      }
+    }
+
+    // Fetch real road geometry from OSRM public API (supports multiple waypoints)
+    async function fetchRealRoadRoute(waypoints, profile = "foot") {
+      const coordStr = waypoints.map(p => `${p[1].toFixed(6)},${p[0].toFixed(6)}`).join(";");
+      const cacheKey = `${profile}__${coordStr}`;
+      const cached = getRouteCache()[cacheKey];
+      if (cached && Array.isArray(cached.coords) && cached.coords.length > 1) {
+        updateEngineTelemetry("cache", "Cached Route");
+        return { ...cached, source: "cache" };
+      }
+
+      const url = `https://router.project-osrm.org/route/v1/${profile}/${coordStr}?overview=full&geometries=geojson&steps=true`;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        if (json.code !== "Ok" || !json.routes?.length) throw new Error("No route");
+
+        const route = json.routes[0];
+        const coords = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+        const result = {
+          coords,
+          distance: route.distance,
+          duration: route.duration,
+          isFallback: false
+        };
+        setRouteCache(cacheKey, result);
+        updateEngineTelemetry("live", "OSRM Live");
+        return { ...result, source: "live" };
+      } catch (err) {
+        let totalDist = 0;
+        for (let i = 0; i < waypoints.length - 1; i++) {
+          totalDist += haversineMeters(waypoints[i][0], waypoints[i][1], waypoints[i + 1][0], waypoints[i + 1][1]);
+        }
+        const speedMps = profile === "foot" ? 1.25 : 6.9;
+        updateEngineTelemetry("fallback", "โหมดเส้นทางสำรอง");
+        return {
+          coords: waypoints,
+          distance: totalDist,
+          duration: totalDist / speedMps,
+          isFallback: true,
+          source: "fallback"
+        };
+      }
+    }
+
+    function buildArcLengthTable(coords) {
+      const cum = [0];
+      let total = 0;
+      for (let i = 1; i < coords.length; i++) {
+        total += haversineMeters(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]);
+        cum.push(total);
+      }
+      return { cum, total: Math.max(total, 1) };
+    }
+
+    function getLatLngAtDistance(coords, cum, dist) {
+      if (dist <= 0) return coords[0];
+      if (dist >= cum[cum.length - 1]) return coords[coords.length - 1];
+      let low = 0, high = cum.length - 1;
+      while (low < high - 1) {
+        const mid = (low + high) >> 1;
+        if (cum[mid] <= dist) low = mid; else high = mid;
+      }
+      const segLen = cum[high] - cum[low];
+      const t = segLen > 0 ? (dist - cum[low]) / segLen : 0;
+      return [
+        coords[low][0] + (coords[high][0] - coords[low][0]) * t,
+        coords[low][1] + (coords[high][1] - coords[low][1]) * t
+      ];
+    }
+
+    // =========================================================================
+    // 3. STATE & HELPERS
+    // =========================================================================
+    let map, markersLayer, routeLayer, shuttleLayer;
+    let showAllMarkers = true;
+    let activeTab = "home";
+    let mapCategory = "all";
+    let facultyCluster = "all";
+    let serviceCategory = "all";
+    let selectedItemId = null;
+    let currentRouteMode = "foot";
+    let shuttleAnimFrame = null;
+    let shuttleBusMarker = null;
+    let routeTravelerAnimFrame = null;
+    let routeTravelerMarker = null;
+
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = d => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDist(meters) {
+      return meters >= 1000 ? `${(meters / 1000).toFixed(2)} กม.` : `${Math.round(meters)} ม.`;
+    }
+
+    function saveMapState() {
+      if (!map) return;
+      const c = map.getCenter();
+      localStorage.setItem(MAP_STATE_KEY, JSON.stringify({
+        lat: Number(c.lat.toFixed(6)),
+        lng: Number(c.lng.toFixed(6)),
+        zoom: map.getZoom(),
+        mapCategory,
+        selectedItemId
+      }));
+    }
+
+    function loadMapState() {
+      try { return JSON.parse(localStorage.getItem(MAP_STATE_KEY) || "null"); }
+      catch (e) { return null; }
+    }
+
+    function switchTab(tabKey) {
+      activeTab = tabKey;
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+      const target = document.getElementById(`tab-${tabKey}`);
+      if (target) target.classList.remove("hidden");
+
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        const isActive = btn.dataset.tab === tabKey;
+        btn.classList.toggle("bg-nu-orange", isActive);
+        btn.classList.toggle("text-white", isActive);
+        btn.classList.toggle("glow-orange", isActive);
+        btn.classList.toggle("text-slate-600", !isActive);
+      });
+
+      if (tabKey === "map" && map) setTimeout(() => map.invalidateSize(), 150);
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function showToast(message) {
+      const box = document.getElementById("toastBox");
+      const text = document.getElementById("toastText");
+      if (!box || !text) return;
+      text.textContent = message;
+      box.classList.remove("translate-y-20", "opacity-0");
+      clearTimeout(window.__nuToastTimer);
+      window.__nuToastTimer = setTimeout(() => box.classList.add("translate-y-20", "opacity-0"), 2500);
+    }
+
+    function copyText(value, toastMsg = "คัดลอกเรียบร้อยแล้ว") {
+      const el = document.createElement("textarea");
+      el.value = value;
+      el.setAttribute("readonly", "");
+      el.style.position = "absolute";
+      el.style.left = "-9999px";
+      document.body.appendChild(el);
+      el.select();
+      try { document.execCommand("copy"); showToast(toastMsg); } catch (e) {}
+      document.body.removeChild(el);
+    }
+
+    // =========================================================================
+    // 5. LEAFLET MAP + REAL ROUTE SIMULATOR
+    // =========================================================================
+    function populateRouteSelects() {
+      const originSel = document.getElementById("routeOriginSelect");
+      const destSel = document.getElementById("routeDestSelect");
+      const optionsHtml = ALL_ITEMS.map(it => `<option value="${it.id}">${it.name} (${it.kindLabel})</option>`).join("");
+      originSel.innerHTML = optionsHtml;
+      destSel.innerHTML = optionsHtml;
+      originSel.value = "qs";
+      destSel.value = "sci";
+    }
+
+    function setRouteMode(mode) {
+      currentRouteMode = mode;
+      const footBtn = document.getElementById("modeFootBtn");
+      const driveBtn = document.getElementById("modeDriveBtn");
+      const isFoot = mode === "foot";
+      footBtn.className = `py-1.5 rounded-md text-[11px] font-bold flex items-center justify-center gap-1 transition ${isFoot ? "bg-nu-orange text-white" : "text-slate-600 hover:text-slate-900"}`;
+      driveBtn.className = `py-1.5 rounded-md text-[11px] font-bold flex items-center justify-center gap-1 transition ${!isFoot ? "bg-nu-orange text-white" : "text-slate-600 hover:text-slate-900"}`;
+    }
+
+    async function handleRouteButton() {
+      const fromId = document.getElementById("routeOriginSelect").value;
+      const toId = document.getElementById("routeDestSelect").value;
+      await drawRealRoute(fromId, toId, currentRouteMode);
+    }
+
+    async function drawRealRoute(fromId, toId, mode = "foot") {
+      const origin = ALL_ITEMS.find(x => x.id === fromId);
+      const target = ALL_ITEMS.find(x => x.id === toId);
+      if (!origin || !target) return;
+      if (origin.id === target.id) {
+        showToast("โปรดเลือกจุดเริ่มต้นและปลายทางที่ต่างกัน");
+        return;
+      }
+
+      document.getElementById("routeOriginSelect").value = fromId;
+      document.getElementById("routeDestSelect").value = toId;
+      setRouteMode(mode);
+
+      const btn = document.getElementById("calcRouteBtn");
+      btn.disabled = true;
+      btn.innerHTML = `<span class="animate-spin inline-block w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full"></span> กำลังคำนวณ...`;
+
+      const routeData = await fetchRealRoadRoute([[origin.lat, origin.lng], [target.lat, target.lng]], mode);
+
+      btn.disabled = false;
+      btn.innerHTML = `<i data-lucide="navigation" class="w-3.5 h-3.5"></i> คำนวณเส้นทางจริง`;
+      if (window.lucide) lucide.createIcons();
+
+      clearRoute();
+
+      if (!routeData.isFallback) {
+        L.polyline(routeData.coords, { color: "#F58220", weight: 9, opacity: 0.22, lineJoin: "round", lineCap: "round" }).addTo(routeLayer);
+      }
+
+      const poly = L.polyline(routeData.coords, {
+        color: routeData.isFallback ? "#D97706" : "#F58220",
+        weight: 4.5,
+        opacity: 0.95,
+        className: "animated-route-flow",
+        lineJoin: "round",
+        lineCap: "round"
+      }).addTo(routeLayer);
+
+      L.circleMarker([origin.lat, origin.lng], { radius: 7, color: "#FFFFFF", weight: 2.5, fillColor: "#10B981", fillOpacity: 1 })
+        .bindTooltip(`ต้นทาง: ${origin.name}`).addTo(routeLayer);
+      L.circleMarker([target.lat, target.lng], { radius: 8, color: "#FFFFFF", weight: 2.5, fillColor: "#F58220", fillOpacity: 1 })
+        .bindTooltip(`ปลายทาง: ${target.name}`).addTo(routeLayer);
+
+      const { cum, total } = buildArcLengthTable(routeData.coords);
+      const travelerIcon = L.divIcon({
+        className: "",
+        html: `<div class="nu-route-traveler">${mode === "foot" ? "🚶" : "🚗"}</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
+      });
+      routeTravelerMarker = L.marker(routeData.coords[0], { icon: travelerIcon, zIndexOffset: 950 }).addTo(routeLayer);
+
+      let traveled = 0;
+      const speedMps = Math.max(total / 10, 45);
+      let lastTs = performance.now();
+      function animateTraveler(now) {
+        const dt = Math.min((now - lastTs) / 1000, 0.1);
+        lastTs = now;
+        traveled = (traveled + speedMps * dt) % total;
+        routeTravelerMarker.setLatLng(getLatLngAtDistance(routeData.coords, cum, traveled));
+        routeTravelerAnimFrame = requestAnimationFrame(animateTraveler);
+      }
+      routeTravelerAnimFrame = requestAnimationFrame(animateTraveler);
+
+      const mins = Math.max(1, Math.round(routeData.duration / 60));
+      document.getElementById("routeDistance").textContent = formatDist(routeData.distance);
+      document.getElementById("routeEta").textContent = `~${mins} นาที`;
+
+      const gmapsMode = mode === "foot" ? "walking" : "driving";
+      document.getElementById("gmapsRouteLink").href =
+        `https://www.google.com/maps/dir/?api=1&origin=${origin.lat},${origin.lng}&destination=${target.lat},${target.lng}&travelmode=${gmapsMode}`;
+
+      document.getElementById("routePanel").classList.remove("hidden");
+
+      closeDetailDrawer();
+      switchTab("map");
+      setTimeout(() => map.flyToBounds(poly.getBounds(), { padding: [56, 56], duration: 1.0 }), 160);
+
+      showToast(
+        routeData.isFallback
+          ? "ไม่สามารถติดต่อ OSRM ได้ — แสดงเส้นทางสำรองแทน"
+          : `เส้นทางจริง (${mode === "foot" ? "เดินเท้า" : "ขับรถ"}) · ${formatDist(routeData.distance)} (~${mins} นาที)`
+      );
+    }
+
+    function clearRoute() {
+      if (routeTravelerAnimFrame) {
+        cancelAnimationFrame(routeTravelerAnimFrame);
+        routeTravelerAnimFrame = null;
+      }
+      routeTravelerMarker = null;
+      if (routeLayer) routeLayer.clearLayers();
+      document.getElementById("routePanel").classList.add("hidden");
+    }
+
+    // Real-Road Live Shuttle Bus Animation using Cumulative Arc-Length
+    async function showShuttleOnMap(lineId) {
+      const line = CAMPUS_DATA.shuttleLines.find(s => s.id === lineId);
+      if (!line) return;
+      clearShuttleOverlay();
+
+      const stopItems = line.stopIds.map(sid => ALL_ITEMS.find(x => x.id === sid)).filter(Boolean);
+      const waypoints = stopItems.map(it => [it.lat, it.lng]);
+
+      showToast(`กำลังดึงเส้นทางถนนจริงของ${line.name}...`);
+      const routeData = await fetchRealRoadRoute(waypoints, "driving");
+      const coords = routeData.coords;
+
+      L.polyline(coords, { color: line.color, weight: 10, opacity: 0.18, lineJoin: "round" }).addTo(shuttleLayer);
+      const poly = L.polyline(coords, { color: line.color, weight: 4.5, opacity: 0.92, lineJoin: "round" }).addTo(shuttleLayer);
+
+      stopItems.forEach((st, idx) => {
+        L.circleMarker([st.lat, st.lng], { radius: 6.5, color: "#FFFFFF", weight: 2, fillColor: line.color, fillOpacity: 1 })
+          .bindTooltip(`${idx + 1}. ${st.name}`)
+          .addTo(shuttleLayer);
+      });
+
+      const { cum, total } = buildArcLengthTable(coords);
+      const busIcon = L.divIcon({
+        className: "",
+        html: `<div class="shuttle-bus-marker" style="background:${line.color}">🚌</div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+      shuttleBusMarker = L.marker(coords[0], { icon: busIcon, zIndexOffset: 1000 }).addTo(shuttleLayer);
+
+      document.getElementById("shuttleBannerDot").style.background = line.color;
+      document.getElementById("shuttleBannerTitle").textContent = `${line.name} · จำลองตามถนนจริง`;
+      document.getElementById("shuttleBannerDist").textContent = `ระยะถนนจริง: ${formatDist(routeData.distance)}`;
+      document.getElementById("shuttleBannerBar").style.background = line.color;
+      document.getElementById("activeShuttleBanner").classList.remove("hidden");
+
+      let traveled = 0;
+      const metersPerSec = Math.max(total / 26, 40);
+      let lastTs = performance.now();
+
+      function animateAlongRoad(now) {
+        const dt = Math.min((now - lastTs) / 1000, 0.1);
+        lastTs = now;
+        traveled = (traveled + metersPerSec * dt) % total;
+
+        const pos = getLatLngAtDistance(coords, cum, traveled);
+        shuttleBusMarker.setLatLng(pos);
+
+        const pct = Math.round((traveled / total) * 100);
+        const stopIdx = Math.min(stopItems.length - 1, Math.floor((traveled / total) * stopItems.length));
+        const nextStop = stopItems[(stopIdx + 1) % stopItems.length];
+
+        document.getElementById("shuttleBannerPct").textContent = `${pct}%`;
+        document.getElementById("shuttleBannerBar").style.width = `${pct}%`;
+        document.getElementById("shuttleBannerSub").textContent = `กำลังวิ่งตามถนนจริง · จุดหมายถัดไป: ${nextStop.name}`;
+
+        shuttleAnimFrame = requestAnimationFrame(animateAlongRoad);
+      }
+      shuttleAnimFrame = requestAnimationFrame(animateAlongRoad);
+
+      switchTab("map");
+      setTimeout(() => map.flyToBounds(poly.getBounds(), { padding: [56, 56], duration: 1.0 }), 160);
+    }
+
+    function clearShuttleOverlay() {
+      if (shuttleAnimFrame) {
+        cancelAnimationFrame(shuttleAnimFrame);
+        shuttleAnimFrame = null;
+      }
+      shuttleBusMarker = null;
+      if (shuttleLayer) shuttleLayer.clearLayers();
+      document.getElementById("activeShuttleBanner").classList.add("hidden");
+    }
+
+    function initMap() {
+      const saved = loadMapState();
+      const initLat = saved?.lat ?? CAMPUS_DATA.center.lat;
+      const initLng = saved?.lng ?? CAMPUS_DATA.center.lng;
+      const initZoom = saved?.zoom ?? CAMPUS_DATA.center.zoom;
+      if (saved?.mapCategory) mapCategory = saved.mapCategory;
+      if (saved?.selectedItemId) selectedItemId = saved.selectedItemId;
+
+      map = L.map("campusMap", {
+        zoomControl: false,
+        zoomAnimation: true,
+        fadeAnimation: true,
+        markerZoomAnimation: true,
+        inertia: true,
+        inertiaDeceleration: 2400,
+        wheelDebounceTime: 25,
+        wheelPxPerZoomLevel: 90
+      }).setView([initLat, initLng], initZoom);
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+        maxZoom: 19,
+        subdomains: "abcd",
+        attribution: "&copy; OpenStreetMap contributors &copy; CARTO"
+      }).addTo(map);
+
+      markersLayer = L.layerGroup().addTo(map);
+      routeLayer = L.layerGroup().addTo(map);
+      shuttleLayer = L.layerGroup().addTo(map);
+
+      map.on("moveend zoomend", () => {
+        saveMapState();
+        document.getElementById("telemetryZoom").textContent = map.getZoom();
+      });
+      map.on("mousemove", e => {
+        document.getElementById("telemetryCoords").textContent = `${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`;
+      });
+
+      document.getElementById("telemetryZoom").textContent = initZoom;
+      populateRouteSelects();
+      renderMapCategoryPills();
+      renderMapListAndMarkers();
+    }
+
+    function setMapCategory(cat) {
+      mapCategory = cat;
+      saveMapState();
+      renderMapCategoryPills();
+      renderMapListAndMarkers();
+    }
+
+    function renderMapCategoryPills() {
+      const cats = [
+        { key: "all", label: "ทั้งหมด" },
+        { key: "faculty", label: "คณะ" },
+        { key: "building", label: "อาคาร" },
+        { key: "food", label: "ร้านอาหาร" },
+        { key: "market", label: "ตลาด" },
+        { key: "cafe", label: "คาเฟ่" },
+        { key: "convenience", label: "สะดวกซื้อ" },
+        { key: "copy", label: "ถ่ายเอกสาร" }
+      ];
+      document.getElementById("mapCategoryPills").innerHTML = cats.map(c => `
+        <button onclick="setMapCategory('${c.key}')" class="px-2 py-0.5 rounded-md text-[10px] font-semibold border transition ${
+          mapCategory === c.key ? "bg-nu-orange text-white border-nu-orange" : "bg-slate-100 text-slate-600 border-slate-200 hover:border-nu-orange/50"
+        }">${c.label}</button>
+      `).join("");
+    }
+
+    function clearMapSearch() {
+      document.getElementById("mapSearchInput").value = "";
+      renderMapListAndMarkers();
+    }
+
+    function renderMapListAndMarkers() {
+      const q = (document.getElementById("mapSearchInput")?.value || "").trim().toLowerCase();
+      document.getElementById("clearMapSearch")?.classList.toggle("hidden", !q);
+
+      const filtered = ALL_ITEMS.filter(item => {
+        const matchCat = mapCategory === "all" || item.kind === mapCategory || (item.kind === "place" && item.category === mapCategory);
+        const matchQ = !q || item.name.toLowerCase().includes(q) || (item.code || "").toLowerCase().includes(q) || (item.kindLabel || "").toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      document.getElementById("mapResultCount").textContent = filtered.length;
+      document.getElementById("telemetryCount").textContent = showAllMarkers ? filtered.length : 0;
+
+      document.getElementById("mapPlaceList").innerHTML = filtered.length ? filtered.map(item => `
+        <button onclick="focusItemOnMap('${item.id}', true)" class="w-full text-left p-2 rounded-xl border transition flex items-center justify-between gap-2 ${
+          selectedItemId === item.id ? "bg-orange-50 border-nu-orange/60" : "bg-white border-slate-200 hover:border-nu-orange/40 hover:bg-orange-50/40"
+        }">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-slate-800 truncate flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full shrink-0" style="background:${item.color}"></span>
+              <span class="truncate">${item.name}</span>
+            </div>
+            <div class="text-[10px] text-slate-500 truncate">${item.kindLabel}${item.code ? ` · ${item.code}` : ""}</div>
+          </div>
+          <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+        </button>
+      `).join("") : `<div class="p-4 text-center text-xs text-slate-400">ไม่พบสถานที่</div>`;
+
+      if (markersLayer) {
+        markersLayer.clearLayers();
+        if (showAllMarkers) {
+          filtered.forEach(item => {
+            const isActive = selectedItemId === item.id;
+            const icon = L.divIcon({
+              className: "",
+              html: `<div class="nu-marker-wrap ${isActive ? "nu-marker-active" : ""}">${isActive ? '<div class="nu-radar-ring"></div>' : ""}<div class="nu-marker-core" style="background:${item.color}"></div></div>`,
+              iconSize: [24, 24],
+              iconAnchor: [12, 12]
+            });
+            L.marker([item.lat, item.lng], { icon })
+              .bindPopup(`
+                <div class="text-xs space-y-1 min-w-[170px]">
+                  <div class="font-bold text-slate-900">${item.name}</div>
+                  <div class="text-slate-500">${item.kindLabel}</div>
+                  <button onclick="openDetailDrawer(ALL_ITEMS.find(x => x.id === '${item.id}'))" class="mt-1.5 w-full py-1.5 px-2 rounded-lg bg-[#F58220] text-white font-semibold hover:bg-[#D96B0E] transition">
+                    ดูรายละเอียด
+                  </button>
+                </div>
+              `)
+              .on("click", () => { selectedItemId = item.id; saveMapState(); })
+              .addTo(markersLayer);
+          });
+        }
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function focusItemOnMap(id, openDrawer = false) {
+      const item = ALL_ITEMS.find(x => x.id === id);
+      if (!item) return;
+      selectedItemId = id;
+      saveMapState();
+      switchTab("map");
+      renderMapListAndMarkers();
+      setTimeout(() => {
+        if (map) map.flyTo([item.lat, item.lng], 17, { duration: 1.1, easeLinearity: 0.25 });
+      }, 120);
+      if (openDrawer) openDetailDrawer(item);
+    }
+
+    function resetMapView() {
+      if (!map) return;
+      map.flyTo([CAMPUS_DATA.center.lat, CAMPUS_DATA.center.lng], CAMPUS_DATA.center.zoom, { duration: 1.0, easeLinearity: 0.25 });
+      showToast("กลับสู่มุมมองเริ่มต้นมหาวิทยาลัยนเรศวร");
+    }
+
+    function toggleAllMarkers() {
+      showAllMarkers = !showAllMarkers;
+      renderMapListAndMarkers();
+      showToast(showAllMarkers ? "แสดงหมุดทั้งหมด" : "ซ่อนหมุดชั่วคราว");
+    }
+
+    // =========================================================================
+    // 6. DETAIL DRAWER & SECONDARY TABS
+    // =========================================================================
+    function openDetailDrawer(item) {
+      if (!item) return;
+      document.getElementById("drawerBadge").textContent = item.kindLabel;
+      document.getElementById("drawerCode").textContent = item.code || "";
+      document.getElementById("drawerBody").innerHTML = `
+        <div>
+          <h2 class="text-xl font-bold text-slate-900 mb-2">${item.name}</h2>
+          <p class="text-sm text-slate-600 leading-relaxed">${item.summary || item.note || ""}</p>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="rounded-xl p-3 bg-slate-50 border border-slate-200">
+            <div class="text-[11px] text-slate-500">เวลาเปิด-ปิด</div>
+            <div class="text-xs font-semibold text-slate-800">${item.hours || "ตรวจสอบหน้างาน"}</div>
+          </div>
+          <div class="rounded-xl p-3 bg-slate-50 border border-slate-200">
+            <div class="text-[11px] text-slate-500">พิกัด</div>
+            <button onclick="copyText('${item.lat}, ${item.lng}', 'คัดลอกพิกัดแล้ว')" class="font-mono text-xs text-nu-orange hover:underline flex items-center gap-1">
+              ${item.lat.toFixed(4)}, ${item.lng.toFixed(4)} <i data-lucide="copy" class="w-3 h-3"></i>
+            </button>
+          </div>
+        </div>
+        <button onclick="document.getElementById('routeOriginSelect').value='${item.id}'; showToast('ตั้งเป็นจุดเริ่มต้น: ${item.name}');" class="w-full py-2.5 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-700 hover:border-nu-orange hover:text-nu-orange transition">
+          ใช้จุดนี้เป็น "ต้นทาง" สำหรับนำทาง
+        </button>
+      `;
+      document.getElementById("drawerFooter").innerHTML = `
+        <button onclick="drawRealRoute(document.getElementById('routeOriginSelect').value, '${item.id}', currentRouteMode)" class="py-2.5 rounded-xl bg-nu-orange hover:bg-nu-orangeDark text-white text-xs font-bold flex items-center justify-center gap-1.5 glow-orange transition">
+          <i data-lucide="navigation" class="w-3.5 h-3.5"></i> นำทางถนนจริง
+        </button>
+        <a href="https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}" target="_blank" rel="noopener"
+          class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Google Maps
+        </a>
+      `;
+      document.getElementById("detailOverlay").classList.remove("hidden");
+      document.getElementById("detailDrawer").classList.remove("translate-x-full");
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeDetailDrawer() {
+      document.getElementById("detailOverlay").classList.add("hidden");
+      document.getElementById("detailDrawer").classList.add("translate-x-full");
+    }
+
+    function renderFacultiesTab() {
+      const clusters = ["all", "วิทยาศาสตร์และเทคโนโลยี", "วิทยาศาสตร์สุขภาพ", "มนุษยศาสตร์และสังคมศาสตร์"];
+      document.getElementById("facultyClusterFilters").innerHTML = clusters.map(cl => `
+        <button onclick="facultyCluster='${cl}'; renderFacultiesTab();" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+          facultyCluster === cl ? "bg-nu-orange text-white border-nu-orange" : "bg-slate-100 border-slate-200 text-slate-600 hover:border-nu-orange/50"
+        }">${cl === "all" ? "ทุกกลุ่มคณะ" : cl}</button>
+      `).join("");
+
+      const facs = CAMPUS_DATA.faculties.filter(f => facultyCluster === "all" || f.cluster === facultyCluster);
+      document.getElementById("facultiesGrid").innerHTML = facs.map(f => `
+        <div class="glass-panel card-hover-lift rounded-2xl p-5 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-orange-50 text-nu-orangeDark border border-nu-orange/30">${f.code}</span>
+            <span class="text-[11px] text-slate-500">${f.cluster}</span>
+          </div>
+          <h3 class="font-bold text-base text-slate-900">${f.name}</h3>
+          <p class="text-xs text-slate-600 flex-1">${f.summary}</p>
+          <div class="flex gap-2">
+            <button onclick="focusItemOnMap('${f.id}', true)" class="flex-1 py-2 rounded-xl bg-nu-orange text-white text-xs font-semibold hover:bg-nu-orangeDark transition">ดูบนแผนที่</button>
+            <button onclick="drawRealRoute('qs', '${f.id}', 'foot')" class="px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold hover:border-nu-orange transition">เดินจาก QS</button>
+          </div>
+        </div>
+      `).join("");
+
+      document.getElementById("buildingsGrid").innerHTML = CAMPUS_DATA.buildings.map(b => `
+        <div class="glass-panel card-hover-lift rounded-2xl p-5 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-300">${b.code}</span>
+            <span class="text-[11px] text-slate-500">${b.facultyName}</span>
+          </div>
+          <h3 class="font-bold text-base text-slate-900">${b.name}</h3>
+          <p class="text-xs text-slate-600 flex-1">${b.summary}</p>
+          <button onclick="focusItemOnMap('${b.id}', true)" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-orange-50 hover:text-nu-orangeDark border border-slate-200 text-xs font-semibold transition">โฟกัสบนแผนที่</button>
+        </div>
+      `).join("");
+    }
+
+    function renderServicesTab() {
+      const cats = [
+        { key: "all", label: "ทั้งหมด" },
+        { key: "food", label: "ร้านอาหาร" },
+        { key: "market", label: "ตลาด/ของกิน" },
+        { key: "cafe", label: "คาเฟ่" },
+        { key: "convenience", label: "สะดวกซื้อ" },
+        { key: "copy", label: "ถ่ายเอกสาร" }
+      ];
+      document.getElementById("serviceCategoryFilters").innerHTML = cats.map(c => `
+        <button onclick="serviceCategory='${c.key}'; renderServicesTab();" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+          serviceCategory === c.key ? "bg-nu-orange text-white border-nu-orange" : "bg-slate-100 border-slate-200 text-slate-600 hover:border-nu-orange/50"
+        }">${c.label}</button>
+      `).join("");
+
+      const q = document.getElementById("serviceSearchInput").value.trim().toLowerCase();
+      const list = CAMPUS_DATA.places.filter(p => (serviceCategory === "all" || p.category === serviceCategory) && (!q || p.name.toLowerCase().includes(q) || p.note.toLowerCase().includes(q)));
+
+      document.getElementById("servicesGrid").innerHTML = list.length ? list.map(p => `
+        <div class="glass-panel card-hover-lift rounded-2xl p-5 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">${p.categoryLabel}</span>
+            <span class="font-mono text-[10px] text-slate-400">${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}</span>
+          </div>
+          <h3 class="font-bold text-base text-slate-900">${p.name}</h3>
+          <p class="text-xs text-slate-600 flex-1">${p.note}</p>
+          <button onclick="focusItemOnMap('${p.id}', true)" class="w-full py-2 rounded-xl bg-nu-orange hover:bg-nu-orangeDark text-white text-xs font-semibold transition">ดูตำแหน่งบนแผนที่</button>
+        </div>
+      `).join("") : `<div class="col-span-full p-8 text-center text-sm text-slate-400 glass-panel rounded-2xl">ไม่พบพิกัดที่ค้นหา</div>`;
+    }
+
+    function renderTransportTab() {
+      document.getElementById("shuttleGrid").innerHTML = CAMPUS_DATA.shuttleLines.map(s => `
+        <div class="glass-panel card-hover-lift rounded-2xl p-5 border-l-4 flex flex-col gap-3" style="border-left-color:${s.color}">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="font-bold text-lg text-slate-900 flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full shrink-0" style="background:${s.color}"></span> ${s.name}
+            </h3>
+            <button onclick="showShuttleOnMap('${s.id}')" class="shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white transition active:scale-95" style="background:${s.color}">
+              ดูเส้นทางบนแผนที่
+            </button>
+          </div>
+          <p class="text-xs text-slate-600">${s.desc}</p>
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            ${s.stopIds.map((sid, idx) => {
+              const st = ALL_ITEMS.find(x => x.id === sid);
+              return `<span class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700">${idx + 1}. ${st ? st.name : sid}</span>`;
+            }).join('<i data-lucide="arrow-right" class="w-3 h-3 text-slate-400"></i>')}
+          </div>
+        </div>
+      `).join("");
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderChecklistTab() {
+      const saved = JSON.parse(localStorage.getItem("nu_hub_checklist_v3") || "{}");
+      let total = 0, done = 0;
+      document.getElementById("checklistContainer").innerHTML = CAMPUS_DATA.checklist.map((grp, gIdx) => `
+        <div class="glass-panel rounded-2xl p-5 space-y-3">
+          <h3 class="font-bold text-base text-nu-orangeDark">${grp.group}</h3>
+          <div class="space-y-2">
+            ${grp.items.map((text, iIdx) => {
+              const key = `${gIdx}_${iIdx}`;
+              total++; if (saved[key]) done++;
+              return `
+                <label class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 hover:bg-orange-50/40 border border-slate-200 cursor-pointer transition">
+                  <input type="checkbox" ${saved[key] ? "checked" : ""} onchange="toggleChecklist('${key}', this.checked)" class="w-4 h-4 accent-[#F58220]" />
+                  <span class="text-sm text-slate-800 ${saved[key] ? "line-through opacity-50" : ""}">${text}</span>
+                </label>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `).join("");
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      document.getElementById("checklistPercent").textContent = `${pct}%`;
+      document.getElementById("checklistBar").style.width = `${pct}%`;
+    }
+
+    function toggleChecklist(key, checked) {
+      const saved = JSON.parse(localStorage.getItem("nu_hub_checklist_v3") || "{}");
+      saved[key] = checked;
+      localStorage.setItem("nu_hub_checklist_v3", JSON.stringify(saved));
+      renderChecklistTab();
+    }
+
+    // Command Palette (Ctrl+K)
+    function openCommandPalette() {
+      document.getElementById("cmdPalette").classList.remove("hidden");
+      const inp = document.getElementById("cmdInput");
+      inp.value = "";
+      renderCommandResults("");
+      setTimeout(() => inp.focus(), 50);
+    }
+    function closeCommandPalette() { document.getElementById("cmdPalette").classList.add("hidden"); }
+    function renderCommandResults(q) {
+      const query = q.trim().toLowerCase();
+      const hits = ALL_ITEMS.filter(x => !query || x.name.toLowerCase().includes(query) || (x.code || "").toLowerCase().includes(query)).slice(0, 12);
+      document.getElementById("cmdResults").innerHTML = hits.length ? hits.map(item => `
+        <button onclick="closeCommandPalette(); focusItemOnMap('${item.id}', true);" class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-orange-50 flex items-center justify-between gap-2 transition">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${item.color}"></span>
+            <span class="text-sm font-medium text-slate-800 truncate">${item.name}</span>
+          </div>
+          <span class="text-[11px] font-mono text-slate-400 shrink-0">${item.kindLabel}</span>
+        </button>
+      `).join("") : `<div class="p-6 text-center text-xs text-slate-400">ไม่พบผลลัพธ์</div>`;
+    }
+
+    // =========================================================================
+    // 7. BOOTSTRAP
+    // =========================================================================
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("mapSearchInput").addEventListener("input", renderMapListAndMarkers);
+      document.getElementById("serviceSearchInput").addEventListener("input", renderServicesTab);
+      document.getElementById("cmdInput").addEventListener("input", e => renderCommandResults(e.target.value));
+      document.addEventListener("keydown", e => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCommandPalette(); }
+        else if (e.key === "Escape") { closeCommandPalette(); closeDetailDrawer(); }
+      });
+
+      renderHome();
+      initHeroAmbientCanvas();
+      initMap();
+      renderFacultiesTab();
+      renderServicesTab();
+      renderTransportTab();
+      renderChecklistTab();
+      switchTab("home");
+
+      const tickClock = () => {
+        const el = document.getElementById("telemetryClock");
+        if (el) el.textContent = new Date().toLocaleTimeString("th-TH", { hour12: false });
+      };
+      tickClock();
+      setInterval(tickClock, 1000);
+    });
+  </script>
+</body>
+</html>

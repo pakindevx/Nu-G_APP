@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>คณะและอาคาร | Naresuan University</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  
+</head>
+<body>
+  <div id="siteHeaderMount"></div>
+
+  <section class="page-banner">
+    <div class="container">
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+          <li class="breadcrumb-item"><a href="index.html">แผนที่มหาวิทยาลัย</a></li>
+          <li class="breadcrumb-item active" aria-current="page">คณะและอาคารเรียน</li>
+        </ol>
+      </nav>
+      <h1 class="h3 fw-bold mb-1">คณะและอาคารเรียน</h1>
+      <p class="text-secondary mb-0">เลือกดูรายละเอียดเฉพาะของคณะหรืออาคารโดยไม่เปลี่ยนกลับไปหน้าแผนที่หลัก</p>
+    </div>
+  </section>
+
+  <main class="container my-4 flex-grow-1">
+    
+  <div class="nu-card p-3 mb-4">
+    <div class="row g-2 align-items-center">
+      <div class="col-md-6">
+        <input id="facFilterInput" type="text" class="form-control" placeholder="ค้นหาคณะหรืออาคารเรียน...">
+      </div>
+      <div class="col-md-6 d-flex flex-wrap gap-1" id="clusterTabs">
+        <button class="btn btn-sm btn-nu-outline active" data-cluster="all">ทุกกลุ่มคณะ</button>
+        <button class="btn btn-sm btn-nu-outline" data-cluster="วิทยาศาสตร์และเทคโนโลยี">วิทย์-เทคโน</button>
+        <button class="btn btn-sm btn-nu-outline" data-cluster="วิทยาศาสตร์สุขภาพ">สุขภาพ</button>
+        <button class="btn btn-sm btn-nu-outline" data-cluster="มนุษยศาสตร์และสังคมศาสตร์">มนุษย์ฯ-สังคม</button>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="h5 fw-bold mb-3">คณะภายในมหาวิทยาลัย</h2>
+  <div class="row g-3 mb-5" id="facultiesGrid"></div>
+
+  <h2 class="h5 fw-bold mb-3">อาคารเรียนรวมและหน่วยงานสำคัญ</h2>
+  <div class="row g-3" id="buildingsGrid"></div>
+
+  </main>
+
+  <div id="siteFooterMount"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    renderHeader("faculties");
+    renderFooter();
+  </script>
+  
+  <script>
+    (async function initFaculties() {
+      const data = await fetchCampusData();
+      let activeCluster = "all";
+      const input = document.getElementById("facFilterInput");
+
+      function render() {
+        const q = input.value.trim().toLowerCase();
+        const facs = data.faculties.filter(f =>
+          (activeCluster === "all" || f.cluster === activeCluster) &&
+          (!q || f.name.toLowerCase().includes(q) || f.summary.toLowerCase().includes(q))
+        );
+        document.getElementById("facultiesGrid").innerHTML = facs.length ? facs.map(f => `
+          <div class="col-md-6 col-lg-4">
+            <div class="nu-card nu-card-interactive p-3 h-100 d-flex flex-column">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="badge badge-nu-orange">${f.code}</span>
+                <span class="small text-secondary">${f.cluster}</span>
+              </div>
+              <h3 class="h6 fw-bold">${f.name}</h3>
+              <p class="small text-secondary flex-grow-1">${f.summary}</p>
+              <div class="d-flex gap-2 mt-2">
+                <a class="btn btn-sm btn-nu-primary" href="detail.html?type=faculty&id=${encodeURIComponent(f.id)}">ดูรายละเอียดคณะ</a>
+                <a class="btn btn-sm btn-nu-outline" href="index.html?selected=${encodeURIComponent(f.id)}&lat=${f.lat}&lng=${f.lng}&zoom=17">ดูบนแผนที่</a>
+              </div>
+            </div>
+          </div>
+        `).join("") : `<div class="col-12"><div class="state-box">ไม่พบคณะที่ค้นหา</div></div>`;
+
+        const blds = data.buildings.filter(b =>
+          !q || b.name.toLowerCase().includes(q) || b.summary.toLowerCase().includes(q)
+        );
+        document.getElementById("buildingsGrid").innerHTML = blds.map(b => `
+          <div class="col-md-6 col-lg-4">
+            <div class="nu-card nu-card-interactive p-3 h-100 d-flex flex-column">
+              <span class="badge badge-nu-gray mb-2 align-self-start">${b.facultyName}</span>
+              <h3 class="h6 fw-bold">${b.name}</h3>
+              <p class="small text-secondary flex-grow-1">${b.summary}</p>
+              <div class="d-flex gap-2 mt-2">
+                <a class="btn btn-sm btn-nu-primary" href="detail.html?type=building&id=${encodeURIComponent(b.id)}">รายละเอียดอาคาร</a>
+                <a class="btn btn-sm btn-nu-outline" href="index.html?selected=${encodeURIComponent(b.id)}&lat=${b.lat}&lng=${b.lng}&zoom=17">ดูบนแผนที่</a>
+              </div>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      document.querySelectorAll("#clusterTabs button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          activeCluster = btn.dataset.cluster;
+          document.querySelectorAll("#clusterTabs button").forEach(b => b.classList.toggle("active", b === btn));
+          render();
+        });
+      });
+      input.addEventListener("input", render);
+      render();
+    })();
+  </script>
+
+</body>
+</html>
