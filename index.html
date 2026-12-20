@@ -348,6 +348,9 @@
               <button id="modeDriveBtn" onclick="setRouteMode('driving')" class="py-1.5 rounded-md text-[11px] font-bold flex items-center justify-center gap-1 text-slate-600 hover:text-slate-900 transition">ขับรถ</button>
             </div>
             <select id="routeOriginSelect" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-nu-orange"></select>
+            <button id="myLocBtn" onclick="useMyLocationAsOrigin()" class="btn-spring w-full py-1.5 px-2.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[11px] font-bold text-blue-700 flex items-center justify-center gap-1.5">
+              <i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i> ใช้ตำแหน่งปัจจุบันของฉัน (GPS)
+            </button>
             <select id="routeDestSelect" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-nu-orange"></select>
             <button id="calcRouteBtn" onclick="handleRouteButton()" class="btn-spring w-full py-2 rounded-lg bg-nu-orange hover:bg-nu-orangeDark text-white text-xs font-bold flex items-center justify-center gap-1.5">
               <i data-lucide="navigation" class="w-3.5 h-3.5"></i> คำนวณเส้นทางจริง
@@ -366,7 +369,12 @@
 
             <!-- Instant Live Shuttle Gimmick Triggers -->
             <div class="pt-2 border-t border-slate-200 space-y-1.5">
-              <div class="text-[10px] font-semibold text-slate-500">จำลองรถไฟฟ้า มน. วิ่งตามถนนจริง (คลิกเดียว)</div>
+              <div class="flex items-center justify-between">
+                <div class="text-[10px] font-semibold text-slate-500">จำลองรถไฟฟ้า มน. วิ่งตามถนนจริง</div>
+                <button onclick="clearShuttleOverlay()" class="text-[10px] font-semibold text-rose-600 hover:text-rose-700 hover:underline transition">
+                  ล้างเส้นทางรถ
+                </button>
+              </div>
               <div class="grid grid-cols-2 gap-1.5">
                 <button onclick="showShuttleOnMap('yellow')" class="btn-spring py-1.5 px-2 rounded-lg bg-yellow-50 hover:bg-yellow-100 border border-yellow-400/50 text-[11px] font-bold text-yellow-700 flex items-center justify-center gap-1">
                   🚌 สายสีเหลือง
@@ -843,6 +851,8 @@
     let shuttleBusMarker = null;
     let routeTravelerAnimFrame = null;
     let routeTravelerMarker = null;
+    let myLocationCoords = null;
+    let myLocationMarker = null;
 
     function haversineMeters(lat1, lon1, lat2, lon2) {
       const R = 6371000;
@@ -921,10 +931,50 @@
       const originSel = document.getElementById("routeOriginSelect");
       const destSel = document.getElementById("routeDestSelect");
       const optionsHtml = ALL_ITEMS.map(it => `<option value="${it.id}">${it.name} (${it.kindLabel})</option>`).join("");
-      originSel.innerHTML = optionsHtml;
+      originSel.innerHTML = `<option value="__my_location__">📍 ตำแหน่งปัจจุบันของฉัน (GPS)</option>` + optionsHtml;
       destSel.innerHTML = optionsHtml;
       originSel.value = "qs";
       destSel.value = "sci";
+    }
+
+    function useMyLocationAsOrigin() {
+      if (!navigator.geolocation) {
+        showToast("เบราว์เซอร์นี้ไม่รองรับ GPS");
+        return;
+      }
+      const btn = document.getElementById("myLocBtn");
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<span class="animate-spin inline-block w-3 h-3 border-2 border-blue-600 border-t-transparent rounded-full"></span> กำลังดึงตำแหน่ง...`;
+      }
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          myLocationCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          document.getElementById("routeOriginSelect").value = "__my_location__";
+          if (myLocationMarker && map) map.removeLayer(myLocationMarker);
+          if (map) {
+            myLocationMarker = L.circleMarker([myLocationCoords.lat, myLocationCoords.lng], {
+              radius: 8, color: "#FFFFFF", weight: 3, fillColor: "#2563EB", fillOpacity: 1
+            }).bindTooltip("ตำแหน่งปัจจุบันของคุณ").addTo(map);
+            map.flyTo([myLocationCoords.lat, myLocationCoords.lng], 16, { duration: 0.9 });
+          }
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = `<i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i> อัปเดตตำแหน่งฉันแล้ว`;
+            if (window.lucide) lucide.createIcons();
+          }
+          showToast("ดึงตำแหน่งปัจจุบันเรียบร้อย กด 'คำนวณเส้นทางจริง' ได้เลย!");
+        },
+        () => {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = `<i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i> ใช้ตำแหน่งปัจจุบันของฉัน (GPS)`;
+            if (window.lucide) lucide.createIcons();
+          }
+          showToast("ไม่สามารถเข้าถึงตำแหน่งได้ กรุณาอนุญาตการเข้าถึงตำแหน่ง (Location)");
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
     }
 
     function setRouteMode(mode) {
@@ -943,7 +993,16 @@
     }
 
     async function drawRealRoute(fromId, toId, mode = "foot") {
-      const origin = ALL_ITEMS.find(x => x.id === fromId);
+      let origin = null;
+      if (fromId === "__my_location__") {
+        if (!myLocationCoords) {
+          showToast("กรุณากดปุ่ม 'ใช้ตำแหน่งปัจจุบันของฉัน (GPS)' ก่อน");
+          return;
+        }
+        origin = { id: "__my_location__", name: "ตำแหน่งปัจจุบันของคุณ", lat: myLocationCoords.lat, lng: myLocationCoords.lng };
+      } else {
+        origin = ALL_ITEMS.find(x => x.id === fromId);
+      }
       const target = ALL_ITEMS.find(x => x.id === toId);
       if (!origin || !target) return;
       if (origin.id === target.id) {
@@ -1110,6 +1169,7 @@
       shuttleBusMarker = null;
       if (shuttleLayer) shuttleLayer.clearLayers();
       document.getElementById("activeShuttleBanner").classList.add("hidden");
+      showToast("ล้างเส้นทางรถไฟฟ้าเรียบร้อย");
     }
 
     function initMap() {
